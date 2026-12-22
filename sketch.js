@@ -9,17 +9,19 @@ let saveData = {
 	insterAttack:1,
 	insterDefense:1,
 	insterWave:1,
+	fightTimer:60,
 	gameState:"normal",
 	healCost:0,
 	healthUpgrade:50,
 	attackUpgrade:50,
 	defenseUpgrade:50,
-	clickUpgrade:50
+	clickUpgrade:50,
+	attackSpeed:15
 	}; //Object literal containing all save data
 
 const d = new Date();
 d.setTime(d.getTime() + (365*24*60*60*1000));
-let expires = "expires="+ d.toUTCString(); //Make the cookie expire in 1000 days... a long time!
+let expires = "expires="+ d.toUTCString(); //Make the cookie expire in a year... a long time!
 
 let cardinalLogo; //p5 image for main logo
 let cardinalCoin; // p5 image for coin
@@ -43,6 +45,7 @@ let clickUpgrade = 50; //Cost to increase coins per click
 let	insterStats = {maxHealth:100,health:100,attack:1,defense:1}; //Stats for the fight
 let fightTimer = 60; //Countdown to fight *inster
 let wave = 1; //How many times you've won
+let attackSpeed = 15; //Inster attacks twice then thrice, etc per second
 
 let scale = 1; //Animation factor for the main cardinal
 let cardinalSizeFrame = 0; //Animation counter for main cardinal
@@ -114,6 +117,7 @@ function draw()
 	stroke('black');
 	textSize(width/24);
 	textAlign(CENTER);
+	imageMode(CORNER);
 	if(gameState=="normal") {
 		image(cardinalLogo,width/6-cardinalLogo.width/2*scale,height/2-cardinalLogo.height/2*scale,cardinalLogo.width*scale,cardinalLogo.height*scale);
 		text("Click for Coins!",width/6,height/2+cardinalLogo.height);
@@ -122,6 +126,7 @@ function draw()
 		text("Click to Attack!",width/6,height/2+cardinalLogo.height);
 	}
 	textAlign(LEFT);
+	imageMode(CORNER);
 	image(cardinalCoin,0,0);
 	line(cardinalCoin.width,cardinalCoin.height/4,cardinalCoin.width+30,(cardinalCoin.height/4)*3);
 	strokeWeight(3);
@@ -197,11 +202,15 @@ function draw()
 	
 	//Timer counts down to fight every so often, you have to win to continue!
 	if(gameState=="normal") {
-		image(lilInster,4*width/7,5*height/6);
-		text(` in ${fightTimer} seconds`,4*width/7+2.2*lilInster.width,5*height/6+0.66*width/24);
+		imageMode(CENTER);
+		image(lilInster,21*width/32,5*height/6);
+		textAlign(CENTER);
+		text(`in ${fightTimer} seconds`,21*width/32,5*height/6+0.66*width/24+lilInster.height);
 		if (frameCount%30==0) {
 			fightTimer--;
-			saveCookie();
+			if (frameCount%300==0) {
+				saveCookie();
+			}
 		}
 		if (fightTimer == 0) {
 			gameState = "fight";
@@ -209,14 +218,14 @@ function draw()
 	} else if (gameState=="fight") {
 		fill('lightgray');
 		stroke('lightgray');
-		rect(width/22,height*2/3,width/4,height/24);
+		rect(width/22,height*3/4,width/4,height/24);
 		noStroke();
 		fill('lightgreen');
-		rect(width/22,height*2/3,Math.floor(width/4*insterStats.health/insterStats.maxHealth),height/24);
-		if(frameCount%3==0) {
-			dmg = insterStats.attack/defense;
+		rect(width/22,height*3/4,Math.floor(width/4*insterStats.health/insterStats.maxHealth),height/24);
+		if(frameCount%attackSpeed==0) {
+			dmg = Math.floor(insterStats.attack/defense);
 			if (dmg < 1) dmg = 1;
-			health -= dmg;
+			health -= dmg; 	
 			let x =	(width/3+40 + Math.floor((2*width/3-80)*health/maxHealth));
 			let y = height/12;
 			particles.push({type:"text",duration:50,text:`-${dmg}`,x:x,y:y,fade:255});
@@ -226,23 +235,18 @@ function draw()
 			gameState = "normal";
 			fightTimer = 30 + Math.floor(random(15,45));
 			wave++;
-			for(let i = 0; i < wave; i++) {
+			attackSpeed = 30/(Math.floor(wave/3)+2);
+			for(let i = 0; i < 2**(wave-1); i++) {
 				upgradeInster();
 			}
 			insterStats.health=insterStats.maxHealth
-			/*
-			storeItem('fightTimer',fightTimer);
-			storeItem('wave',wave);
-			storeItem('healCost',healCost);
-			storeItem('healthUpgrade',healthUpgrade);
-			storeItem('attack')
-			*/
+			saveCookie();
 		}
 	}
 	
 	textAlign(LEFT);
 	textSize(height/32);
-	text("Press Escape to Pause/Unpause",8,height-5);
+	text("Press Escape to Pause/Unpause, Enter to reset",8,height-5);
 
 	doParticles();
 
@@ -254,9 +258,10 @@ function draw()
 		fill(255);
 		stroke(0);
 		textAlign(CENTER);
-		text(`Game Over\nYou beat *inster ${wave-1} times!`,width/2,height/3);
+		text(`Game Over\nYou beat *inster ${wave-1} times!\nPress ESC for New Game`,width/2,height/3);
 		imageMode(CENTER);
-		image(cardinalLogo,width/2,2*height/3+20);
+		image(cardinalLogo,width/2,5*height/6);
+		imageMode(CORNER);
 	}
 
 	//Preparing for pause state to be stored in browser - finish the current frame
@@ -300,6 +305,7 @@ function mousePressed() {
 				perClick++;
 				buyParticles(clickUpgrade);
 				clickUpgrade = Math.floor(50 + (50*(perClick-1))**1.1);
+				saveCookie();
 			} else {
 				particles.push({type:"text",duration:50,text:"Not Enough Coins",x:mouseX,y:mouseY,fade:255});
 			}
@@ -310,6 +316,7 @@ function mousePressed() {
 				health = maxHealth;
 				buyParticles(healthUpgrade);
 				healthUpgrade = Math.floor(50 + ((50*((maxHealth-100)/10))**1.2));
+				saveCookie();
 			} else {
 				particles.push({type:"text",duration:50,text:"Not Enough Coins",x:mouseX,y:mouseY,fade:255});
 			}
@@ -319,6 +326,7 @@ function mousePressed() {
 				attack++;
 				buyParticles(attackUpgrade);
 				attackUpgrade = Math.floor(50 + (50*(attack-1))**1.05);
+				saveCookie();
 			} else {
 				particles.push({type:"text",duration:50,text:"Not Enough Coins",x:mouseX,y:mouseY,fade:255});
 			}
@@ -328,6 +336,7 @@ function mousePressed() {
 				defense++;
 				buyParticles(defenseUpgrade);
 				defenseUpgrade = Math.floor(50 + (50*(defense-1))**1.05);
+				saveCookie();
 			} else {
 				particles.push({type:"text",duration:50,text:"Not Enough Coins",x:mouseX,y:mouseY,fade:255});
 			}
@@ -341,6 +350,7 @@ function mousePressed() {
 				buyParticles(maxHealth-health)
 				health = maxHealth;
 				score -= (maxHealth-health);
+				saveCookie();
 			}
 		}
 	}
@@ -450,7 +460,55 @@ function keyPressed() {
 		} else {
 			pause = true;
 		}
+		
+		if(health<=0) {
+			//Reset all variables, and restart the game!
+			score = 0;
+			perClick = 1;
+			maxHealth = 100;
+			health = 100;
+			attack = 1;
+			defense = 1;
+			healCost = maxHealth-health;
+			healthUpgrade = 50;
+			attackUpgrade = 50;
+			defenseUpgrade = 50;
+			clickUpgrade = 50;
+			insterStats = {maxHealth:100,health:100,attack:1,defense:1};
+			fightTimer = 60; //Countdown to fight *inster
+			wave = 1;
+			gameState = "normal";
+			pause = false;
+			attackSpeed = 15;
+			saveCookie();
+			loop();
+		}
 	}
+/*
+	Reset button for debug
+	if(keyCode==ENTER) {
+		//Reset all variables, and restart the game!
+		score = 0;
+		perClick = 1;
+		maxHealth = 100;
+		health = 100;
+		attack = 1;
+		defense = 1;
+		healCost = maxHealth-health;
+		healthUpgrade = 50;
+		attackUpgrade = 50;
+		defenseUpgrade = 50;
+		clickUpgrade = 50;
+		insterStats = {maxHealth:100,health:100,attack:1,defense:1};
+		fightTimer = 60; //Countdown to fight *inster
+		wave = 1;
+		gameState = "normal";
+		pause = false;
+		attackSpeed = 15;
+		saveCookie();
+		loop();
+	}
+		*/
 }
 
 /**
@@ -466,6 +524,7 @@ function saveCookie() {
 	saveData.insterMaxHealth=insterStats.maxHealth;
 	saveData.insterAttack=insterStats.attack;
 	saveData.insterDefense=insterStats.defense;
+	saveData.fightTimer=fightTimer;
 	saveData.insterWave=wave;
 	saveData.gameState=gameState;
 	saveData.healCost=healCost;
@@ -473,6 +532,7 @@ function saveCookie() {
 	saveData.attackUpgrade=attackUpgrade;
 	saveData.defenseUpgrade=defenseUpgrade;
 	saveData.clickUpgrade=clickUpgrade;
+	saveData.attackSpeed=attackSpeed;
 
 	let saveDataString = JSON.stringify(saveData);
 
@@ -503,12 +563,14 @@ function loadCookie() {
 	  insterStats.attack=saveDataJSON.insterAttack;
 	  insterStats.defense=saveDataJSON.insterDefense;
 	  wave=saveDataJSON.insterWave;
+	  fightTimer=saveDataJSON.fightTimer;
 	  gameState=saveDataJSON.gameState;
 	  healCost=saveDataJSON.healCost;
 	  healthUpgrade=saveDataJSON.healthUpgrade;
 	  attackUpgrade=saveDataJSON.attackUpgrade;
 	  defenseUpgrade=saveDataJSON.defenseUpgrade;
 	  clickUpgrade=saveDataJSON.clickUpgrade;
+	  attackSpeed=saveDataJSON.attackSpeed;
     }
   }
 }
